@@ -339,6 +339,16 @@ policy, executes typed actions, writes the signed chain, and triggers
 atomic-host rollback (rpm-ostree) on failure. The trust boundary is
 mechanical: no shell strings cross the wire.
 
+### Extending the catalogue
+
+The catalogue is closed at runtime, not to contributors or agents with access
+to the source. A missing operation can be added as a typed action — with a
+fixed mechanism, validation, risk level, tests and docs — through the normal
+engineering workflow. A written plan and explicit human approval remain
+required before implementing, deploying, or executing the new action; adding
+it never bypasses approval, role checks or the audit chain. See
+[Typed Actions](docs/typed-actions.md#adding-an-action).
+
 ### What happens when someone edits the audit log
 
 <p align="center">

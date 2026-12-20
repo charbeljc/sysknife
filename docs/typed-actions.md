@@ -165,3 +165,17 @@ but it has a real cost:
 SysKnife accepts this tradeoff deliberately: a finite, auditable vocabulary
 that the daemon fully understands is worth more than an open-ended one the
 daemon can only try to filter.
+
+## Adding an action
+
+The closed catalogue is a runtime boundary, not a ceiling on source work. A
+human or an agent with repository access can extend SysKnife with a new typed
+action when an operation is missing: add an `ActionSpec`, wire its fixed
+mechanism, validate its parameters, set its risk level and role implications,
+update the planner and distro fences, and add tests and docs. The daemon still
+never accepts a raw shell string.
+
+Adding an action requires a written plan and explicit human approval before
+implementation, deployment, or execution. A new action does not grant
+permission to run it: installation and mutating execution still go through the
+normal approval receipt and signed audit path.

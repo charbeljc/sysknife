@@ -95,6 +95,20 @@ metadata by hand to work around this.
 - `sysknife-daemon` executes privileged actions.
 - No component should blur those roles.
 
+## Extending the Catalogue
+
+Agents with access to this repository may invent a missing operation as a new typed action;
+the closed catalogue limits the model at runtime, not source work. A written plan and
+explicit human approval are required before implementing, deploying, or executing a new
+action, and before any mutating system change.
+
+- Keep the runtime boundary: no `run_command`, no model-chosen argv, no free-text shell field.
+  Add an `ActionSpec` with a fixed mechanism.
+- Define parameter validation, risk level, required role, distro fences, rollback where
+  applicable, tests, and documentation.
+- Adding an action does not authorize running it: deploy/install and mutating execution still
+  go through the plan, explicit human approval, one-time receipt, and signed audit chain.
+
 ## Code Quality
 
 - No dead code. If a workaround is superseded, remove it immediately — do not
