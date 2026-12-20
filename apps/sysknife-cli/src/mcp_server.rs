@@ -54,8 +54,8 @@ use rmcp::{
     model::{
         CallToolResult, ContentBlock, Implementation, ListResourceTemplatesResult,
         ListResourcesResult, PaginatedRequestParams, ReadResourceRequestParams,
-        ReadResourceResponse, ReadResourceResult, Resource, ResourceContents, ServerCapabilities,
-        ServerConfig, Tool, ToolAnnotations,
+        ReadResourceResponse, ReadResourceResult, Resource, ResourceContents, ResultType,
+        ServerCapabilities, ServerConfig, Tool, ToolAnnotations,
     },
     schemars, tool, tool_handler, tool_router,
     transport::stdio,
@@ -1087,7 +1087,7 @@ impl ServerHandler for SysknifeMcpServer {
             resources: vec![sysknife_about_resource()],
             next_cursor: None,
             meta: None,
-            result_type: None,
+            result_type: Some(ResultType::COMPLETE),
             ttl_ms: None,
             cache_scope: None,
         })
@@ -1099,14 +1099,16 @@ impl ServerHandler for SysknifeMcpServer {
         _context: rmcp::service::RequestContext<rmcp::service::RoleServer>,
     ) -> Result<ListResourceTemplatesResult, ErrorData> {
         // `result_type`, `ttl_ms` and `cache_scope` arrived with the 2026-07-28
-        // protocol revision. All three stay `None`: absent `result_type` means
-        // "complete", and declining to advertise a cache scope or a TTL keeps
+        // protocol revision. Declining to advertise a cache scope or a TTL keeps
         // every client asking the daemon rather than replaying a stored answer.
+        // Emit `resultType: "complete"` explicitly: some clients (Codewhale)
+        // require the field on modern results even though the spec allows it
+        // to be absent.
         Ok(ListResourceTemplatesResult {
             resource_templates: Vec::new(),
             next_cursor: None,
             meta: None,
-            result_type: None,
+            result_type: Some(ResultType::COMPLETE),
             ttl_ms: None,
             cache_scope: None,
         })
