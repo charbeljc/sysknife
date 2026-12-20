@@ -70,9 +70,8 @@ impl AsyncOpenAiAdapter {
         }
     }
 
-    /// Test-only variant of [`Self::with_http_client`] with an explicit API
-    /// base, so a test can point the adapter at a local listener.
-    #[cfg(test)]
+    /// Variant of [`Self::with_http_client`] with an explicit API base, so
+    /// OpenAI-compatible callers can point the adapter at a local proxy.
     pub(crate) fn with_http_client_and_base(
         api_key: impl Into<String>,
         model: impl Into<String>,

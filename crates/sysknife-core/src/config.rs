@@ -31,6 +31,7 @@
 //! provider     = "ollama"              # "ollama" | "anthropic" | "openai" | "gemini" | ...
 //! model        = "qwen3:8b"            # default — see sysknife-brain DEFAULT_OLLAMA_MODEL
 //! ollama_url   = "http://localhost:11434"
+//! openai_url   = "https://api.openai.com/v1"  # or any OpenAI-compatible base URL
 //! max_turns    = 10
 //! # Optional: override the auto-detected thinking mode for Ollama.
 //! # Default: auto-detect from the model name (qwen3 / qwq / deepseek-r → true).
@@ -308,6 +309,8 @@ pub struct LlmSection {
     pub ollama_url: Option<String>,
     /// Anthropic base URL. Maps to `SYSKNIFE_ANTHROPIC_URL`.
     pub anthropic_url: Option<String>,
+    /// OpenAI-compatible base URL. Maps to `SYSKNIFE_OPENAI_URL`.
+    pub openai_url: Option<String>,
     /// Planning loop turn limit. Maps to `SYSKNIFE_BRAIN_MAX_TURNS`.
     pub max_turns: Option<u32>,
     /// Override Ollama thinking-mode auto-detection. `None` means
@@ -422,6 +425,9 @@ impl LacsConfig {
             }
             if let Some(url) = &llm.anthropic_url {
                 set_if_absent("SYSKNIFE_ANTHROPIC_URL", url);
+            }
+            if let Some(url) = &llm.openai_url {
+                set_if_absent("SYSKNIFE_OPENAI_URL", url);
             }
             if let Some(turns) = llm.max_turns {
                 set_if_absent("SYSKNIFE_BRAIN_MAX_TURNS", &turns.to_string());
@@ -644,6 +650,7 @@ database = "/var/lib/sysknife/daemon.sqlite"
 provider     = "ollama"
 model        = "llama3.2"
 ollama_url   = "http://localhost:11434"
+openai_url   = "http://127.0.0.1:8088/providers/groq"
 max_turns    = 7
 "#,
         )
@@ -668,7 +675,43 @@ max_turns    = 7
         let llm = cfg.llm.expect("llm section missing");
         assert_eq!(llm.provider.as_deref(), Some("ollama"));
         assert_eq!(llm.model.as_deref(), Some("llama3.2"));
+        assert_eq!(
+            llm.openai_url.as_deref(),
+            Some("http://127.0.0.1:8088/providers/groq")
+        );
         assert_eq!(llm.max_turns, Some(7));
+    }
+
+    #[test]
+    fn openai_url_maps_to_env() {
+        let dir = tempfile::tempdir().unwrap();
+        let sysknife_dir = dir.path().join("sysknife");
+        std::fs::create_dir_all(&sysknife_dir).unwrap();
+        std::fs::write(
+            sysknife_dir.join("config.toml"),
+            r#"
+[llm]
+openai_url = "http://127.0.0.1:8088/providers/groq"
+"#,
+        )
+        .unwrap();
+
+        let _g = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        unsafe {
+            std::env::set_var("XDG_CONFIG_HOME", dir.path());
+            std::env::remove_var("SYSKNIFE_OPENAI_URL");
+        }
+        let cfg = LacsConfig::load();
+        cfg.apply_defaults_to_env();
+        let mapped = std::env::var("SYSKNIFE_OPENAI_URL").ok();
+        unsafe {
+            std::env::remove_var("XDG_CONFIG_HOME");
+            std::env::remove_var("SYSKNIFE_OPENAI_URL");
+        }
+        assert_eq!(
+            mapped.as_deref(),
+            Some("http://127.0.0.1:8088/providers/groq")
+        );
     }
 
     #[test]

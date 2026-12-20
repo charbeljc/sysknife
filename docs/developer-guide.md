@@ -352,6 +352,7 @@ database = "/var/lib/sysknife/daemon.sqlite"
 provider   = "ollama"                 # ollama | anthropic | openai | gemini | groq | deepseek | mistral | xai
 model      = "llama3.2:3b"
 ollama_url = "http://localhost:11434"
+openai_url = "https://api.openai.com/v1"  # any OpenAI-compatible endpoint
 max_turns  = 10
 ```
 

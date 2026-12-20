@@ -648,6 +648,7 @@ the daemon.
 | `MISTRAL_API_KEY` | Use the Mistral provider (default model: `mistral-large-latest`) |
 | `XAI_API_KEY` | Use the xAI provider (default model: `grok-3`) |
 | `SYSKNIFE_ANTHROPIC_URL` | Override the Anthropic base URL (default: `https://api.anthropic.com`) |
+| `SYSKNIFE_OPENAI_URL` | Override the OpenAI-compatible base URL (default: `https://api.openai.com/v1`) |
 | `SYSKNIFE_OLLAMA_URL` | Override the Ollama base URL (default: `http://localhost:11434`) |
 | `SYSKNIFE_BRAIN_MAX_TURNS` | Planning loop turn limit — integer ≥ 1 (default: `10`) |
 | `SYSKNIFE_OLLAMA_THINK` | Set `true`/`false` to override thinking-mode detection for Ollama models |

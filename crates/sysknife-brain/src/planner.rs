@@ -747,15 +747,20 @@ fn build_provider(
             }
             Box::new(RigCompletionAdapter::new(completion_model).with_additional_params(params))
         }
-        ProviderConfig::OpenAI { api_key, model } => {
+        ProviderConfig::OpenAI {
+            api_key,
+            model,
+            base_url,
+        } => {
             // Use async-openai directly with the Chat Completions API.
             // rig's OpenAI backend defaults to the Responses API, which:
             //   - emits reasoning-only items on some model variants → parse errors
             //   - places the system prompt in a user message (rig issue #1599)
             // async-openai targets /v1/chat/completions, has none of these issues.
-            Box::new(AsyncOpenAiAdapter::with_http_client(
+            Box::new(AsyncOpenAiAdapter::with_http_client_and_base(
                 api_key,
                 model,
+                base_url,
                 http.clone(),
             ))
         }

@@ -9,7 +9,8 @@
 //!   3. `SYSKNIFE_LLM_MODEL` — overrides the provider default model.
 //!   4. `SYSKNIFE_ANTHROPIC_URL` — overrides the Anthropic base URL (default: <https://api.anthropic.com>).
 //!   5. `SYSKNIFE_OLLAMA_URL` — overrides the Ollama base URL (default: http://localhost:11434).
-//!   6. `SYSKNIFE_BRAIN_MAX_TURNS` — planning loop turn limit (default: 10). Must be >= 1 when set.
+//!   6. `SYSKNIFE_OPENAI_URL` — overrides the OpenAI-compatible base URL (default: <https://api.openai.com/v1>).
+//!   7. `SYSKNIFE_BRAIN_MAX_TURNS` — planning loop turn limit (default: 10). Must be >= 1 when set.
 
 use std::fmt;
 
@@ -23,6 +24,7 @@ pub const DEFAULT_ANTHROPIC_BASE_URL: &str = "https://api.anthropic.com";
 /// see `HACKING.md` §8 for the full matrix.
 pub const DEFAULT_OLLAMA_MODEL: &str = "qwen3:8b";
 pub const DEFAULT_OLLAMA_BASE_URL: &str = "http://localhost:11434";
+pub const DEFAULT_OPENAI_BASE_URL: &str = "https://api.openai.com/v1";
 pub const DEFAULT_OPENAI_MODEL: &str = "gpt-4.1";
 pub const DEFAULT_GEMINI_MODEL: &str = "gemini-2.0-flash";
 pub const DEFAULT_GROQ_MODEL: &str = "openai/gpt-oss-120b";
@@ -69,6 +71,7 @@ pub(crate) enum ProviderConfig {
     OpenAI {
         api_key: String,
         model: String,
+        base_url: String,
     },
     Gemini {
         api_key: String,
@@ -109,10 +112,13 @@ impl fmt::Debug for ProviderConfig {
                 .field("base_url", base_url)
                 .field("model", model)
                 .finish(),
-            ProviderConfig::OpenAI { model, .. } => f
+            ProviderConfig::OpenAI {
+                model, base_url, ..
+            } => f
                 .debug_struct("OpenAI")
                 .field("api_key", &"[redacted]")
                 .field("model", model)
+                .field("base_url", base_url)
                 .finish(),
             ProviderConfig::Gemini { model, .. } => f
                 .debug_struct("Gemini")
@@ -254,9 +260,12 @@ impl BrainConfig {
             }
             "openai" => {
                 let api_key = require_api_key("OPENAI_API_KEY", "openai")?;
+                let base_url = std::env::var("SYSKNIFE_OPENAI_URL")
+                    .unwrap_or_else(|_| DEFAULT_OPENAI_BASE_URL.into());
                 ProviderConfig::OpenAI {
                     api_key,
                     model: model_override.unwrap_or_else(|| DEFAULT_OPENAI_MODEL.into()),
+                    base_url,
                 }
             }
             "gemini" => {
@@ -732,6 +741,56 @@ mod tests {
             assert_eq!(base_url, "http://gpu-box.local:11434");
         } else {
             panic!("expected Ollama provider");
+        }
+    }
+
+    #[test]
+    fn from_env_openai_url_override_is_applied() {
+        let _g = ENV_LOCK.lock().unwrap();
+        unsafe {
+            std::env::set_var("SYSKNIFE_LLM_PROVIDER", "openai");
+            std::env::set_var("OPENAI_API_KEY", "brainjuice-local");
+            std::env::set_var(
+                "SYSKNIFE_OPENAI_URL",
+                "http://127.0.0.1:8088/providers/groq",
+            );
+            std::env::remove_var("SYSKNIFE_LLM_MODEL");
+            std::env::remove_var("SYSKNIFE_BRAIN_MAX_TURNS");
+        }
+        let result = BrainConfig::from_env();
+        unsafe {
+            std::env::remove_var("SYSKNIFE_LLM_PROVIDER");
+            std::env::remove_var("OPENAI_API_KEY");
+            std::env::remove_var("SYSKNIFE_OPENAI_URL");
+        }
+        let cfg = result.expect("openai config with url override should succeed");
+        if let ProviderConfig::OpenAI { base_url, .. } = cfg.provider {
+            assert_eq!(base_url, "http://127.0.0.1:8088/providers/groq");
+        } else {
+            panic!("expected OpenAI provider");
+        }
+    }
+
+    #[test]
+    fn from_env_openai_defaults_to_openai_api() {
+        let _g = ENV_LOCK.lock().unwrap();
+        unsafe {
+            std::env::set_var("SYSKNIFE_LLM_PROVIDER", "openai");
+            std::env::set_var("OPENAI_API_KEY", "test-key");
+            std::env::remove_var("SYSKNIFE_OPENAI_URL");
+            std::env::remove_var("SYSKNIFE_LLM_MODEL");
+            std::env::remove_var("SYSKNIFE_BRAIN_MAX_TURNS");
+        }
+        let result = BrainConfig::from_env();
+        unsafe {
+            std::env::remove_var("SYSKNIFE_LLM_PROVIDER");
+            std::env::remove_var("OPENAI_API_KEY");
+        }
+        let cfg = result.expect("default openai config should succeed");
+        if let ProviderConfig::OpenAI { base_url, .. } = cfg.provider {
+            assert_eq!(base_url, DEFAULT_OPENAI_BASE_URL);
+        } else {
+            panic!("expected OpenAI provider");
         }
     }
 }

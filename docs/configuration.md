@@ -52,6 +52,7 @@ provider     = "ollama"          # ollama | anthropic | openai | gemini |
 model        = "qwen3:8b"        # provider-specific model identifier
 ollama_url   = "http://localhost:11434"
 anthropic_url = "https://api.anthropic.com"
+openai_url   = "https://api.openai.com/v1"  # or any OpenAI-compatible base URL
 max_turns    = 10                # planning loop turn limit (>= 1)
 
 # Optional: override the auto-detected thinking mode for Ollama.
@@ -116,6 +117,7 @@ file's section.field path.
 | `SYSKNIFE_OLLAMA_URL` | `http://localhost:11434` | Ollama base URL |
 | `SYSKNIFE_OLLAMA_THINK` | auto-detect | `true` / `false` thinking-mode override |
 | `SYSKNIFE_ANTHROPIC_URL` | `https://api.anthropic.com` | Anthropic base URL |
+| `SYSKNIFE_OPENAI_URL` | `https://api.openai.com/v1` | OpenAI-compatible base URL (e.g. a local proxy) |
 | `SYSKNIFE_BRAIN_MAX_TURNS` | `10` | Planning loop turn limit |
 | `SYSKNIFE_PROVIDER_CONNECT_TIMEOUT_SECS` | `10` | Connect timeout for every provider HTTP client (all 8 providers). A non-numeric or zero value is ignored with a warning |
 | `SYSKNIFE_PROVIDER_TIMEOUT_SECS` | `600` (10 minutes) | Whole-request timeout for every provider call. A timeout is retryable, so it is re-attempted up to the planning retry limit and then reported as a failure naming it, instead of holding the turn open forever. A non-numeric or zero value is ignored with a warning. Deliberately generous: local Ollama on a CPU host can legitimately spend minutes on one turn |

@@ -413,6 +413,7 @@ homelab) or **OpenAI**, **Anthropic**, **Gemini**, **Groq**, **DeepSeek**,
 provider     = "ollama"          # or anthropic / openai / gemini / groq / ...
 model        = "qwen3:8b"        # provider-specific
 ollama_url   = "http://localhost:11434"
+openai_url   = "https://api.openai.com/v1"  # any OpenAI-compatible endpoint
 max_turns    = 10
 
 [daemon]
