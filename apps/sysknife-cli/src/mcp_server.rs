@@ -2067,7 +2067,15 @@ async fn run_mcp_server_http(bind: &str) -> Result<(), CliError> {
     let service = StreamableHttpService::new(
         || Ok(SysknifeMcpServer::new(None)),
         Arc::new(LocalSessionManager::default()),
-        StreamableHttpServerConfig::default(),
+        // rmcp's default allowed_hosts is localhost-only (DNS-rebinding
+        // protection); the operator chose this bind explicitly, so pin the
+        // allowlist to exactly that address plus loopback names.
+        StreamableHttpServerConfig::default().with_allowed_hosts([
+            "localhost".to_string(),
+            "127.0.0.1".to_string(),
+            addr.ip().to_string(),
+            addr.to_string(),
+        ]),
     );
     let router = axum::Router::new().nest_service("/mcp", service);
     axum::serve(listener, router)
