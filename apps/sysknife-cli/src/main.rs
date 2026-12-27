@@ -109,7 +109,7 @@ fn mcp_unattended_mode(
     cli: &Cli,
     consent: &crate::cli::UnattendedConsent,
 ) -> Result<Option<crate::mcp_unattended::UnattendedMcp>, crate::error::CliError> {
-    if !matches!(cli.command, Some(Command::McpServer)) {
+    if !matches!(cli.command, Some(Command::McpServer { .. })) {
         return Ok(None);
     }
     crate::mcp_unattended::UnattendedMcp::from_flags(
@@ -150,7 +150,7 @@ pub(crate) fn pin_requirement(command: Option<&Command>) -> PinRequirement {
         Some(Command::Doctor) => PinRequirement::DaemonProbe,
         Some(Command::History(_)) => PinRequirement::DaemonProbe,
         Some(Command::Approve { .. }) => PinRequirement::DaemonProbe,
-        Some(Command::McpServer) => PinRequirement::DaemonProbe,
+        Some(Command::McpServer { .. }) => PinRequirement::DaemonProbe,
         Some(Command::Intent(_)) => PinRequirement::DaemonProbe,
 
         // The `audit` subcommands read the local store and a local key file. They
@@ -292,7 +292,9 @@ async fn dispatch(
         }
 
         // --- sysknife mcp-server ---
-        Some(Command::McpServer) => mcp_server::run_mcp_server(mcp_mode).await,
+        Some(Command::McpServer { http }) => {
+            mcp_server::run_mcp_server(mcp_mode, http.clone()).await
+        }
 
         // --- sysknife audit verify ---
         Some(Command::Audit { command }) => match command {
@@ -379,7 +381,10 @@ mod pin_requirement_tests {
                 }),
                 PinRequirement::DaemonProbe,
             ),
-            (Some(Command::McpServer), PinRequirement::DaemonProbe),
+            (
+                Some(Command::McpServer { http: None }),
+                PinRequirement::DaemonProbe,
+            ),
             (
                 audit(AuditCommand::Verify(AuditVerifyArgs {
                     from: None,
@@ -464,7 +469,7 @@ mod pin_requirement_tests {
                 }),
                 "completions",
             ),
-            (Some(Command::McpServer), "mcp-server"),
+            (Some(Command::McpServer { http: None }), "mcp-server"),
         ];
         let exempt: Vec<&str> = all_commands
             .iter()

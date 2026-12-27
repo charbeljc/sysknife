@@ -436,6 +436,24 @@ Register it with your agent by pointing it at the binary, e.g. in
 `npx sysknife-setup` writes this configuration for the common clients
 automatically.
 
+With `--http <ADDR>`, the same catalogue is served over Streamable HTTP at
+`/mcp` on that bind address instead of stdio — the multi-host face, for
+reaching one host's daemon from another over a private network (e.g. a
+Tailscale IP):
+
+```sh
+sysknife mcp-server --http 100.64.0.1:7431   # http://100.64.0.1:7431/mcp
+```
+
+The daemon socket stays local to the host; HTTP terminates in the
+unprivileged MCP server process. `--http` refuses to start in unattended
+approval mode — remote callers always go through the
+plan/approve/execute receipt loop on the host they target. Bind
+loopback (`127.0.0.1:<port>`) for same-host HTTP clients; bind a
+non-loopback address only on a network whose membership authenticates
+the caller (e.g. a tailnet), because anyone who can route to the address
+can call the read-only catalogue and submit plans.
+
 ---
 
 ### REPL (no arguments)

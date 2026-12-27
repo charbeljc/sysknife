@@ -120,17 +120,26 @@ pub enum Command {
         shell: clap_complete::Shell,
     },
 
-    /// Start an MCP server over stdio.
+    /// Start an MCP server.
     ///
-    /// Exposes the five planning/audit tools plus catalogue-backed direct
-    /// read-only queries for the detected distro. Mutating actions, including
-    /// the Low-risk `AptUpdate`, stay behind plan/approve/execute. The stdio
-    /// contract test pins this boundary.
+    /// Without `--http`, serves over stdio. With `--http <ADDR>` (e.g.
+    /// `100.64.0.1:7431` on a Tailscale interface), serves the same tools
+    /// over Streamable HTTP at `/mcp` on that bind address instead — the
+    /// multi-host face: each host keeps its own daemon, approval gate and
+    /// audit chain, and remote callers reach it over the tailnet with no
+    /// shell transport in between. `--http` refuses to start in unattended
+    /// approval mode: a network-exposed server must never mint its own
+    /// approval receipts.
     ///
     /// Add to `claude_desktop_config.json`:
     ///   { "mcpServers": { "sysknife": { "command": "sysknife", "args": ["mcp-server"] } } }
     #[command(name = "mcp-server")]
-    McpServer,
+    McpServer {
+        /// Serve Streamable HTTP MCP at `/mcp` on this bind address
+        /// (e.g. `127.0.0.1:7431` or a Tailscale IP) instead of stdio.
+        #[arg(long)]
+        http: Option<String>,
+    },
 
     /// Audit log integrity tools.
     Audit {

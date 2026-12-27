@@ -1997,13 +1997,30 @@ fn cannot_verify_report(backend: String, reason: String) -> AuditVerifyReport {
 // Entry point
 // ---------------------------------------------------------------------------
 
-pub async fn run_mcp_server(unattended: Option<UnattendedMcp>) -> Result<(), CliError> {
+pub async fn run_mcp_server(
+    unattended: Option<UnattendedMcp>,
+    http: Option<String>,
+) -> Result<(), CliError> {
     if let Some(mode) = &unattended {
         eprintln!(
             "sysknife: MCP server running unattended: steps up to {} risk are approved without \
              a human.",
             mode.ceiling().as_str()
         );
+    }
+    if let Some(bind) = &http {
+        // A network-exposed server must never mint its own approval
+        // receipts: unattended mode is a local-terminal trust decision and
+        // does not transfer to HTTP callers on other hosts.
+        if unattended.is_some() {
+            return Err(CliError::ExecutionFailed(
+                "refusing --http with unattended approval mode: --http serves remote \
+                 callers, who must go through the plan/approve/execute receipt loop \
+                 on this host"
+                    .to_string(),
+            ));
+        }
+        return run_mcp_server_http(bind).await;
     }
     let service = SysknifeMcpServer::new(unattended)
         .serve(stdio())
@@ -2015,6 +2032,50 @@ pub async fn run_mcp_server(unattended: Option<UnattendedMcp>) -> Result<(), Cli
         .await
         .map_err(|e| CliError::ExecutionFailed(format!("MCP server wait error: {e}")))?;
 
+    Ok(())
+}
+
+/// Streamable HTTP transport (`--http <ADDR>`): the multi-host face.
+///
+/// Serves the identical tool catalogue at `/mcp` on the operator-chosen
+/// bind address (typically the host's Tailscale IP, e.g.
+/// `100.64.0.1:7431`, so cluster callers reach this host's daemon with no
+/// shell transport). Every session builds an attended server
+/// (`UnattendedMcp::None`): mutations still require a one-time approval
+/// receipt issued at this host's terminal. The daemon remains local-only
+/// (Unix socket / vsock) — HTTP terminates here, in the unprivileged MCP
+/// server process, exactly as stdio does.
+async fn run_mcp_server_http(bind: &str) -> Result<(), CliError> {
+    use rmcp::transport::streamable_http_server::{
+        session::local::LocalSessionManager, StreamableHttpServerConfig, StreamableHttpService,
+    };
+
+    let addr: std::net::SocketAddr = bind.parse().map_err(|e| {
+        CliError::ExecutionFailed(format!("invalid --http bind address {bind:?}: {e}"))
+    })?;
+    if !addr.ip().is_loopback() {
+        eprintln!(
+            "sysknife: MCP HTTP (--http) bound on non-loopback {addr}: any host that can \
+             route to this address can call the tool catalogue. Mutations still require \
+             approval receipts minted at this host's terminal; unattended mode is refused.",
+        );
+    }
+    let listener = tokio::net::TcpListener::bind(addr).await.map_err(|e| {
+        CliError::ExecutionFailed(format!("cannot bind --http address {addr}: {e}"))
+    })?;
+    eprintln!("sysknife: MCP server (streamable HTTP) listening on http://{addr}/mcp");
+    let service = StreamableHttpService::new(
+        || Ok(SysknifeMcpServer::new(None)),
+        Arc::new(LocalSessionManager::default()),
+        StreamableHttpServerConfig::default(),
+    );
+    let router = axum::Router::new().nest_service("/mcp", service);
+    axum::serve(listener, router)
+        .with_graceful_shutdown(async {
+            let _ = tokio::signal::ctrl_c().await;
+        })
+        .await
+        .map_err(|e| CliError::ExecutionFailed(format!("MCP HTTP server error: {e}")))?;
     Ok(())
 }
 

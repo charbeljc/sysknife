@@ -30,7 +30,8 @@ indicatif  = "0.18"
 owo-colors = { version = "4", features = ["supports-colors"] }
 rustyline = { version = "19", features = ["with-file-history"] }
 
-rmcp = { version = "3", features = ["transport-io"] }
+rmcp = { version = "3", features = ["transport-io", "transport-streamable-http-server"] }
+axum = "0.8"
 # Constant-time comparison for the daemon-key pin (#619), per CONTRIBUTING's
 # trust-boundary rule 6.
 subtle = "2"
