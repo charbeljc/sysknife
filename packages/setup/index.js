@@ -42,7 +42,9 @@ const crypto   = require('crypto');
 const { installBinaryIfMissing } = require('./install-binary.js');
 const { installDaemonService, parseDaemonMode } = require('./install-daemon.js');
 const { mergeMcpServers }        = require('./mcp-config.js');
+const { uniqueTargetNames }      = require('./target-names.js');
 const { CLAUDE_HOOKS }            = require('./claude-hooks.js');
+const { argsError }               = require('./setup-args.js');
 
 // ---------------------------------------------------------------------------
 // Terminal helpers
@@ -367,6 +369,14 @@ function serverToToml(key, server) {
 // eight sysknife-brain providers are offered; the flow below is data-driven off
 // these maps, so no per-provider branching is needed.
 const { PROVIDERS, MODEL_DEFAULTS, API_KEY_VARS, defaultProvider } = require('./providers.js');
+
+// Before anything reads a flag: an argument this file does not know would
+// otherwise be ignored, and `--uninstall --purge --dryrun` purged for real.
+const ARGS_ERROR = argsError(process.argv.slice(2));
+if (ARGS_ERROR) {
+  console.error(ARGS_ERROR);
+  process.exit(2);
+}
 
 const ARG_SET = new Set(process.argv.slice(2));
 const WANT_CLAUDE     = ARG_SET.has('--claude');
@@ -706,13 +716,10 @@ async function main() {
       targets[i].name = sanitizeName(raw);
     }
 
-    // Deduplicate: if two targets got the same sanitized name, suffix with index
-    const seen = new Map();
-    for (const t of targets) {
-      const count = seen.get(t.name) ?? 0;
-      if (count > 0) { t.name = `${t.name}-${count + 1}`; }
-      seen.set(t.name, count + 1);
-    }
+    // Two targets with the same name would share one mcpServers key, and the
+    // later one would silently replace the earlier.
+    const names = uniqueTargetNames(targets.map((t) => t.name));
+    targets.forEach((t, i) => { t.name = names[i]; });
   }
 
   // .mcp.json / .cursor/mcp.json are merged (existing servers preserved), so no
